@@ -1,5 +1,5 @@
 ---
-name: ship
+name: push-step
 description: Test, commit and push the finished step
 disable-model-invocation: true
 ---
