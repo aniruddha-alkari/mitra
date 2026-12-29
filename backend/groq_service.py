@@ -21,11 +21,11 @@ def get_reply(session_id, user_message):
         if session is None:
             raise ValueError(f"Session {session_id} not found")
 
-        messages = [{"role": "system", "content": session["system_prompt"]}]
-        messages += [
-            {"role": m["role"], "content": m["content"]}
-            for m in repository.get_messages(conn, session_id)
-        ]
+        history = repository.get_messages(conn, session_id)
+        messages = []
+        if session["system_prompt"]:
+            messages.append({"role": "system", "content": session["system_prompt"]})
+        messages += [{"role": m["role"], "content": m["content"]} for m in history]
         messages.append({"role": "user", "content": user_message})
 
         try:
@@ -44,6 +44,17 @@ def get_reply(session_id, user_message):
 
         repository.add_message(conn, session_id, "user", user_message)
         repository.add_message(conn, session_id, "assistant", reply)
+        if not history:
+            # Read again: settings may have changed during the Groq call.
+            session = repository.get_session(conn, session_id)
+            repository.update_session_settings(
+                conn,
+                session_id,
+                user_message[:30],
+                session["system_prompt"],
+                session["temperature"],
+                session["max_tokens"],
+            )
         return reply
     finally:
         conn.close()

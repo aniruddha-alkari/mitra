@@ -3,7 +3,7 @@ import sqlite3
 import pytest
 
 from database import repository
-from database.connection import get_connection
+from database.connection import SCHEMA_PATH, get_connection
 
 
 @pytest.fixture
@@ -21,10 +21,22 @@ def conn(db_path):
 def test_new_session_has_defaults(conn):
     session = repository.create_session(conn)
     assert session["title"] == "New chat"
-    assert session["system_prompt"] == "You are Mitra, a helpful assistant."
+    assert session["system_prompt"] == ""
     assert session["temperature"] == 0.7
     assert session["max_tokens"] == 1024
     assert session["created_at"]
+
+
+def test_old_column_default_is_not_used(conn):
+    # A database created before the default changed to "".
+    conn.executescript(
+        "DROP TABLE messages; DROP TABLE sessions;"
+        + SCHEMA_PATH.read_text(encoding="utf-8").replace(
+            "system_prompt TEXT NOT NULL DEFAULT ''",
+            "system_prompt TEXT NOT NULL DEFAULT 'old'",
+        )
+    )
+    assert repository.create_session(conn)["system_prompt"] == ""
 
 
 def test_sessions_list_newest_first(conn):

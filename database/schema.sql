@@ -1,7 +1,7 @@
 CREATE TABLE IF NOT EXISTS sessions (
     id INTEGER PRIMARY KEY,
     title TEXT NOT NULL DEFAULT 'New chat',
-    system_prompt TEXT NOT NULL DEFAULT 'You are Mitra, a helpful assistant.',
+    system_prompt TEXT NOT NULL DEFAULT '',
     temperature REAL NOT NULL DEFAULT 0.7,
     max_tokens INTEGER NOT NULL DEFAULT 1024,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP

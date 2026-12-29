@@ -88,3 +88,35 @@ def test_missing_session(groq, db_path):
     with pytest.raises(ValueError, match="999"):
         groq_service.get_reply(999, "hi")
     groq.assert_not_called()
+
+
+def test_empty_prompt_sends_no_system_message(groq, conn):
+    session_id = repository.create_session(conn)["id"]
+    create = set_reply(groq, "ok")
+    groq_service.get_reply(session_id, "hi")
+    assert create.call_args.kwargs["messages"] == [{"role": "user", "content": "hi"}]
+
+
+def test_title_comes_from_first_message_only(groq, conn):
+    session_id = repository.create_session(conn)["id"]
+    set_reply(groq, "ok")
+    first = "a" * 30 + "cut off"
+    groq_service.get_reply(session_id, first)
+    groq_service.get_reply(session_id, "second")
+    assert repository.get_session(conn, session_id)["title"] == "a" * 30
+
+
+def test_title_keeps_settings_changed_during_call(groq, conn):
+    session_id = repository.create_session(conn)["id"]
+    create = set_reply(groq, "ok")
+
+    def change_settings(**kwargs):
+        repository.update_session_settings(conn, session_id, "t", "new", 1.5, 99)
+        return create.return_value
+
+    create.side_effect = change_settings
+    groq_service.get_reply(session_id, "hi")
+
+    session = repository.get_session(conn, session_id)
+    assert (session["title"], session["system_prompt"]) == ("hi", "new")
+    assert (session["temperature"], session["max_tokens"]) == (1.5, 99)

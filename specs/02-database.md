@@ -9,7 +9,7 @@ sessions: id, title, system_prompt, temperature, max_tokens, created_at
 messages: id, session_id, role (user or assistant), content, created_at
 
 ## Defaults
-title "New chat", system_prompt "You are Mitra, a helpful assistant.",
+title "New chat", system_prompt "",
 temperature 0.7, max_tokens 1024
 
 ## Functions

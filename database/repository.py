@@ -1,6 +1,7 @@
 def create_session(conn):
     with conn:
-        cursor = conn.execute("INSERT INTO sessions DEFAULT VALUES")
+        # Set explicitly: databases created earlier keep the old column default.
+        cursor = conn.execute("INSERT INTO sessions (system_prompt) VALUES ('')")
     return get_session(conn, cursor.lastrowid)
 
 
