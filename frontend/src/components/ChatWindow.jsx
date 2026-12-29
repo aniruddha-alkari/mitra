@@ -1,68 +1,121 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { createSession, getMessages, listSessions, sendMessage } from '../api/client'
 import MessageInput from './MessageInput'
 import MessageList from './MessageList'
+import Sidebar from './Sidebar'
 
-async function loadLatestSession() {
-  const [latest] = await listSessions()
-  const session = latest ?? (await createSession())
-  return { id: session.id, messages: await getMessages(session.id) }
+async function loadSessions() {
+  const sessions = await listSessions()
+  return sessions.length ? sessions : [await createSession()]
 }
 
 // Shared so StrictMode's double effect cannot create two sessions.
 let loading
 
+// messages stays undefined until loaded.
+const NEW_CHAT = { messages: undefined, text: '', waiting: false, error: '' }
+
 export default function ChatWindow() {
-  const [sessionId, setSessionId] = useState(null)
-  const [messages, setMessages] = useState([])
-  const [text, setText] = useState('')
-  const [waiting, setWaiting] = useState(false)
-  const [error, setError] = useState('')
+  const [sessions, setSessions] = useState([])
+  const [selectedId, setSelectedId] = useState(null)
+  // Keyed by session id, so a late reply updates only its own chat.
+  const [chats, setChats] = useState({})
+  const creating = useRef(false)
+
+  const chat = chats[selectedId] ?? NEW_CHAT
+
+  function updateChat(id, changes) {
+    setChats((old) => ({ ...old, [id]: { ...NEW_CHAT, ...old[id], ...changes } }))
+  }
+
+  async function selectSession(id) {
+    setSelectedId(id)
+    if (chats[id]?.messages) return
+    updateChat(id, { error: '' })
+    try {
+      updateChat(id, { messages: await getMessages(id) })
+    } catch (err) {
+      updateChat(id, { error: err.message })
+    }
+  }
 
   useEffect(() => {
-    loading ??= loadLatestSession()
+    loading ??= loadSessions()
     loading.then(
-      (session) => {
-        setSessionId(session.id)
-        setMessages(session.messages)
+      (list) => {
+        setSessions(list)
+        selectSession(list[0].id)
       },
-      (err) => setError(err.message),
+      // No session is selected yet, so this shows under the null id.
+      (err) => updateChat(null, { error: err.message }),
     )
   }, [])
 
-  async function handleSend() {
-    const message = text.trim()
-    if (!message || waiting || sessionId === null) return
-    setWaiting(true)
-    setError('')
+  async function handleNewChat() {
+    const empty = chat.messages?.length === 0 && !chat.waiting
+    if (empty || creating.current) return
+    creating.current = true
     try {
-      const { reply } = await sendMessage(sessionId, message)
-      setMessages((old) => [
-        ...old,
-        { role: 'user', content: message },
-        { role: 'assistant', content: reply },
-      ])
-      setText('')
+      const session = await createSession()
+      setSessions((old) => [session, ...old])
+      updateChat(session.id, { messages: [] })
+      setSelectedId(session.id)
     } catch (err) {
-      setError(err.message)
+      updateChat(selectedId, { error: err.message })
     } finally {
-      setWaiting(false)
+      creating.current = false
+    }
+  }
+
+  async function handleSend() {
+    const id = selectedId
+    const message = chat.text.trim()
+    if (!message || chat.waiting || !chat.messages) return
+    updateChat(id, { waiting: true, error: '' })
+    try {
+      const { reply } = await sendMessage(id, message)
+      updateChat(id, {
+        messages: [
+          ...chat.messages,
+          { role: 'user', content: message },
+          { role: 'assistant', content: reply },
+        ],
+        text: '',
+        waiting: false,
+      })
+    } catch (err) {
+      updateChat(id, { error: err.message, waiting: false })
+      return
+    }
+    try {
+      setSessions(await listSessions())
+    } catch (err) {
+      updateChat(id, { error: err.message })
     }
   }
 
   return (
-    <main>
-      <h1>Mitra</h1>
-      <MessageList messages={messages} waiting={waiting} />
-      {error && <p className="error" role="alert">{error}</p>}
-      <MessageInput
-        text={text}
-        onChange={setText}
-        onSend={handleSend}
-        waiting={waiting}
-        ready={sessionId !== null}
+    <div className="layout">
+      <Sidebar
+        sessions={sessions}
+        selectedId={selectedId}
+        onSelect={selectSession}
+        onNewChat={handleNewChat}
       />
-    </main>
+      <main>
+        <h1>Mitra</h1>
+        <MessageList messages={chat.messages ?? []} waiting={chat.waiting} />
+        {chat.error && <p className="error" role="alert">{chat.error}</p>}
+        <MessageInput
+          key={selectedId}
+          text={chat.text}
+          onChange={(text) => updateChat(selectedId, { text })}
+          onSend={handleSend}
+          waiting={chat.waiting}
+          ready={chat.messages !== undefined}
+        />
+      </main>
+    </div>
   )
 }
