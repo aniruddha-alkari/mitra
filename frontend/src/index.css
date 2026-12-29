@@ -1,0 +1,8 @@
+body { margin: 0; font-family: system-ui, sans-serif; }
+main { display: flex; flex-direction: column; height: 100dvh; max-width: 40rem; margin: 0 auto; padding: 0 1rem; box-sizing: border-box; }
+.messages { flex: 1; overflow-y: auto; }
+.messages p { white-space: pre-wrap; overflow-wrap: anywhere; padding: 0.5rem 0.75rem; border-radius: 0.5rem; background: #eee; }
+.messages p.user { background: #dbeafe; margin-left: 3rem; }
+.error { color: #b00020; }
+form { display: flex; gap: 0.5rem; padding-bottom: 1rem; }
+input { flex: 1; padding: 0.5rem; }

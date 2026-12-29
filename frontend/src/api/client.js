@@ -1,0 +1,24 @@
+const BASE_URL = 'http://localhost:8000'
+
+async function request(path, options) {
+  const response = await fetch(BASE_URL + path, options)
+  if (!response.ok) {
+    const body = await response.json().catch(() => null)
+    const detail = body?.detail
+    throw new Error(typeof detail === 'string' ? detail : `Request failed (${response.status})`)
+  }
+  return response.json()
+}
+
+export const listSessions = () => request('/sessions')
+
+export const createSession = () => request('/sessions', { method: 'POST' })
+
+export const getMessages = (sessionId) => request(`/sessions/${sessionId}/messages`)
+
+export const sendMessage = (sessionId, message) =>
+  request(`/sessions/${sessionId}/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message }),
+  })
