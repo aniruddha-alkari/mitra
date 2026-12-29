@@ -22,3 +22,10 @@ export const sendMessage = (sessionId, message) =>
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ message }),
   })
+
+export const updateSettings = (sessionId, settings) =>
+  request(`/sessions/${sessionId}/settings`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(settings),
+  })

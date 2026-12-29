@@ -12,3 +12,5 @@ nav ul { list-style: none; padding: 0; }
 nav button { width: 100%; padding: 0.5rem; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 nav li button { border: 0; border-radius: 0.5rem; background: none; }
 nav li button[aria-current] { background: #dbeafe; }
+.settings { flex-direction: column; }
+.settings label { display: flex; flex-direction: column; gap: 0.25rem; }

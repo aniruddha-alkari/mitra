@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createSession, getMessages, listSessions, sendMessage } from '../api/client'
 import MessageInput from './MessageInput'
 import MessageList from './MessageList'
+import SettingsPanel from './SettingsPanel'
 import Sidebar from './Sidebar'
 
 async function loadSessions() {
@@ -21,9 +22,11 @@ export default function ChatWindow() {
   const [selectedId, setSelectedId] = useState(null)
   // Keyed by session id, so a late reply updates only its own chat.
   const [chats, setChats] = useState({})
+  const [showSettings, setShowSettings] = useState(false)
   const creating = useRef(false)
 
   const chat = chats[selectedId] ?? NEW_CHAT
+  const session = sessions.find((s) => s.id === selectedId)
 
   function updateChat(id, changes) {
     setChats((old) => ({ ...old, [id]: { ...NEW_CHAT, ...old[id], ...changes } }))
@@ -68,6 +71,10 @@ export default function ChatWindow() {
     }
   }
 
+  function handleSaved(saved) {
+    setSessions((old) => old.map((s) => (s.id === saved.id ? saved : s)))
+  }
+
   async function handleSend() {
     const id = selectedId
     const message = chat.text.trim()
@@ -105,6 +112,16 @@ export default function ChatWindow() {
       />
       <main>
         <h1>Mitra</h1>
+        <button
+          type="button"
+          aria-expanded={showSettings}
+          onClick={() => setShowSettings((open) => !open)}
+        >
+          Settings
+        </button>
+        {showSettings && session && (
+          <SettingsPanel key={session.id} session={session} onSaved={handleSaved} />
+        )}
         <MessageList messages={chat.messages ?? []} waiting={chat.waiting} />
         {chat.error && <p className="error" role="alert">{chat.error}</p>}
         <MessageInput
