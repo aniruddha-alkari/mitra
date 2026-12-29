@@ -82,3 +82,43 @@ def test_invalid_message_is_rejected(conn, session_offset, role):
     session = repository.create_session(conn)
     with pytest.raises(sqlite3.IntegrityError):
         repository.add_message(conn, session["id"] + session_offset, role, "hi")
+
+
+def test_upgrade_keeps_chats(db_path):
+    schema = SCHEMA_PATH.read_text(encoding="utf-8")
+    old = schema.replace(",\n    pinned INTEGER NOT NULL DEFAULT 0", "")
+    assert old != schema
+    before = sqlite3.connect(db_path)
+    before.executescript(old)
+    before.executescript(
+        "INSERT INTO sessions (title) VALUES ('Trip');"
+        "INSERT INTO messages (session_id, role, content) VALUES (1, 'user', 'hi');"
+    )
+    before.close()
+
+    upgraded = get_connection(db_path)
+    session = repository.get_session(upgraded, 1)
+    assert (session["title"], session["pinned"]) == ("Trip", 0)
+    assert [m["content"] for m in repository.get_messages(upgraded, 1)] == ["hi"]
+    upgraded.close()
+
+
+def test_rename_and_pin(conn):
+    first = repository.create_session(conn)["id"]
+    second = repository.create_session(conn)["id"]
+    assert repository.rename_session(conn, first, "Trip")["title"] == "Trip"
+    assert repository.set_pinned(conn, first, True)["pinned"] == 1
+    assert [s["id"] for s in repository.list_sessions(conn)] == [first, second]
+    repository.set_pinned(conn, first, False)
+    assert [s["id"] for s in repository.list_sessions(conn)] == [second, first]
+
+
+def test_delete_removes_only_that_chat(conn):
+    target = repository.create_session(conn)["id"]
+    other = repository.create_session(conn)["id"]
+    repository.add_message(conn, target, "user", "bye")
+    kept = repository.add_message(conn, other, "user", "stay")
+    repository.delete_session(conn, target)
+    assert repository.get_session(conn, target) is None
+    assert repository.get_messages(conn, target) == []
+    assert repository.get_messages(conn, other) == [kept]

@@ -42,19 +42,15 @@ def get_reply(session_id, user_message):
         if not reply:
             raise RuntimeError("Groq call failed: empty reply")
 
+        # Read again: the chat may be renamed or deleted during the Groq call.
+        session = repository.get_session(conn, session_id)
+        if session is None:
+            raise ValueError(f"Session {session_id} not found")
+
         repository.add_message(conn, session_id, "user", user_message)
         repository.add_message(conn, session_id, "assistant", reply)
-        if not history:
-            # Read again: settings may have changed during the Groq call.
-            session = repository.get_session(conn, session_id)
-            repository.update_session_settings(
-                conn,
-                session_id,
-                user_message[:30],
-                session["system_prompt"],
-                session["temperature"],
-                session["max_tokens"],
-            )
+        if not history and session["title"] == "New chat":
+            repository.rename_session(conn, session_id, user_message[:30])
         return reply
     finally:
         conn.close()

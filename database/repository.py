@@ -7,7 +7,7 @@ def create_session(conn):
 
 def list_sessions(conn):
     # Order by id: created_at has only one-second resolution.
-    rows = conn.execute("SELECT * FROM sessions ORDER BY id DESC")
+    rows = conn.execute("SELECT * FROM sessions ORDER BY pinned DESC, id DESC")
     return [dict(row) for row in rows]
 
 
@@ -28,6 +28,29 @@ def update_session_settings(
             (title, system_prompt, temperature, max_tokens, session_id),
         )
     return get_session(conn, session_id)
+
+
+def rename_session(conn, session_id, title):
+    with conn:
+        conn.execute(
+            "UPDATE sessions SET title = ? WHERE id = ?", (title, session_id)
+        )
+    return get_session(conn, session_id)
+
+
+def set_pinned(conn, session_id, pinned):
+    with conn:
+        conn.execute(
+            "UPDATE sessions SET pinned = ? WHERE id = ?", (pinned, session_id)
+        )
+    return get_session(conn, session_id)
+
+
+def delete_session(conn, session_id):
+    # Messages first: the foreign key has no cascade.
+    with conn:
+        conn.execute("DELETE FROM messages WHERE session_id = ?", (session_id,))
+        conn.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
 
 
 def add_message(conn, session_id, role, content):

@@ -103,6 +103,8 @@ def test_empty_message(client, create, message):
         ("GET", "", None),
         ("GET", "/messages", None),
         ("PATCH", "/settings", {}),
+        ("PATCH", "", {"title": "t"}),
+        ("DELETE", "", None),
         ("POST", "/chat", {"message": "hi"}),
     ],
 )
@@ -128,3 +130,59 @@ def test_cors_allows_react(client):
         },
     )
     assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"title": " Trip "}, {"pinned": True}, {"title": "Trip", "pinned": True}, {}],
+)
+def test_rename_and_pin(client, changes):
+    session = new_session(client)
+    url = f"/sessions/{session['id']}"
+    expected = {**session, **changes}
+    if "title" in changes:
+        expected["title"] = "Trip"
+    assert client.patch(url, json=changes).json() == expected
+    assert client.get(url).json() == expected
+
+
+@pytest.mark.parametrize(
+    "changes", [{"title": ""}, {"title": "  "}, {"title": None}, {"pinned": None}]
+)
+def test_rejected_changes(client, changes):
+    session = new_session(client)
+    url = f"/sessions/{session['id']}"
+    assert client.patch(url, json=changes).status_code == 422
+    assert client.get(url).json() == session
+
+
+def test_delete(client):
+    url = f"/sessions/{new_session(client)['id']}"
+    client.post(f"{url}/chat", json={"message": "hi"})
+    assert client.delete(url).status_code == 204
+    assert client.get(url).status_code == 404
+    assert client.get("/sessions").json() == []
+
+
+def test_delete_during_chat(client, create):
+    url = f"/sessions/{new_session(client)['id']}"
+
+    def delete(**kwargs):
+        client.delete(url)
+        return create.return_value
+
+    create.side_effect = delete
+    assert client.post(f"{url}/chat", json={"message": "hi"}).status_code == 404
+
+
+@pytest.mark.parametrize("method", ["PATCH", "DELETE"])
+def test_cors_allows_changes(client, method):
+    response = client.options(
+        "/sessions/1",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": method,
+        },
+    )
+    assert response.status_code == 200
+    assert method in response.headers["access-control-allow-methods"]

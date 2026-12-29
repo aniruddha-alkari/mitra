@@ -25,8 +25,17 @@ class Settings(BaseModel):
     max_tokens: int = Field(None, ge=1, le=4096)
 
 
+NonEmpty = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class SessionChanges(BaseModel):
+    # None only marks "not sent": an explicit null is rejected.
+    title: NonEmpty = None
+    pinned: bool = None
+
+
 class ChatMessage(BaseModel):
-    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    message: NonEmpty
 
 
 def find_session(conn, session_id):
@@ -59,6 +68,24 @@ def get_session(session_id: int):
         return find_session(conn, session_id)
 
 
+@app.patch("/sessions/{session_id}")
+def update_session(session_id: int, changes: SessionChanges):
+    with closing(get_connection()) as conn:
+        session = find_session(conn, session_id)
+        if changes.title is not None:
+            session = repository.rename_session(conn, session_id, changes.title)
+        if changes.pinned is not None:
+            session = repository.set_pinned(conn, session_id, changes.pinned)
+        return session
+
+
+@app.delete("/sessions/{session_id}", status_code=204)
+def delete_session(session_id: int):
+    with closing(get_connection()) as conn:
+        find_session(conn, session_id)
+        repository.delete_session(conn, session_id)
+
+
 @app.get("/sessions/{session_id}/messages")
 def get_messages(session_id: int):
     with closing(get_connection()) as conn:
@@ -87,5 +114,8 @@ def chat(session_id: int, body: ChatMessage):
         find_session(conn, session_id)
     try:
         return {"reply": get_reply(session_id, body.message)}
+    except ValueError as error:
+        # Deleted while waiting for Groq.
+        raise HTTPException(404, "Session not found") from error
     except RuntimeError as error:
         raise HTTPException(502, str(error)) from error

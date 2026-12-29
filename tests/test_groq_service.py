@@ -111,7 +111,7 @@ def test_title_keeps_settings_changed_during_call(groq, conn):
     create = set_reply(groq, "ok")
 
     def change_settings(**kwargs):
-        repository.update_session_settings(conn, session_id, "t", "new", 1.5, 99)
+        repository.update_session_settings(conn, session_id, "New chat", "new", 1.5, 99)
         return create.return_value
 
     create.side_effect = change_settings
@@ -120,3 +120,20 @@ def test_title_keeps_settings_changed_during_call(groq, conn):
     session = repository.get_session(conn, session_id)
     assert (session["title"], session["system_prompt"]) == ("hi", "new")
     assert (session["temperature"], session["max_tokens"]) == (1.5, 99)
+
+
+@pytest.mark.parametrize("during_call", [False, True])
+def test_renamed_title_is_kept(groq, conn, during_call):
+    session_id = repository.create_session(conn)["id"]
+    create = set_reply(groq, "ok")
+
+    def rename(**kwargs):
+        repository.rename_session(conn, session_id, "Mine")
+        return create.return_value
+
+    if during_call:
+        create.side_effect = rename
+    else:
+        rename()
+    groq_service.get_reply(session_id, "hi")
+    assert repository.get_session(conn, session_id)["title"] == "Mine"

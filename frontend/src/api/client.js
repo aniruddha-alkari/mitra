@@ -7,12 +7,22 @@ async function request(path, options) {
     const detail = body?.detail
     throw new Error(typeof detail === 'string' ? detail : `Request failed (${response.status})`)
   }
-  return response.json()
+  return response.status === 204 ? null : response.json()
 }
 
 export const listSessions = () => request('/sessions')
 
 export const createSession = () => request('/sessions', { method: 'POST' })
+
+export const updateSession = (sessionId, changes) =>
+  request(`/sessions/${sessionId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(changes),
+  })
+
+export const deleteSession = (sessionId) =>
+  request(`/sessions/${sessionId}`, { method: 'DELETE' })
 
 export const getMessages = (sessionId) => request(`/sessions/${sessionId}/messages`)
 

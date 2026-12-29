@@ -1,10 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { createSession, getMessages, listSessions, sendMessage } from '../api/client'
+import {
+  createSession,
+  deleteSession,
+  getMessages,
+  listSessions,
+  sendMessage,
+  updateSession,
+} from '../api/client'
 import MessageInput from './MessageInput'
 import MessageList from './MessageList'
 import SettingsPanel from './SettingsPanel'
-import Sidebar from './Sidebar'
+import Sidebar, { sortSessions } from './Sidebar'
 
 async function loadSessions() {
   const sessions = await listSessions()
@@ -24,6 +31,9 @@ export default function ChatWindow() {
   const [chats, setChats] = useState({})
   const [showSettings, setShowSettings] = useState(false)
   const creating = useRef(false)
+  // Current values for code that resumes after an await.
+  const latest = useRef({})
+  latest.current = { sessions, selectedId }
 
   const chat = chats[selectedId] ?? NEW_CHAT
   const session = sessions.find((s) => s.id === selectedId)
@@ -75,6 +85,41 @@ export default function ChatWindow() {
     setSessions((old) => old.map((s) => (s.id === saved.id ? saved : s)))
   }
 
+  async function changeSession(id, changes) {
+    try {
+      handleSaved(await updateSession(id, changes))
+    } catch (err) {
+      updateChat(latest.current.selectedId, { error: err.message })
+    }
+  }
+
+  function handleRename({ id, title }) {
+    const next = window.prompt('Rename chat', title)?.trim()
+    if (next) changeSession(id, { title: next })
+  }
+
+  async function handleDelete({ id, title }) {
+    if (!window.confirm(`Delete "${title}"?`)) return
+    try {
+      await deleteSession(id)
+      const rest = latest.current.sessions.filter((s) => s.id !== id)
+      setSessions((old) => old.filter((s) => s.id !== id))
+      // Dropped because a new chat can reuse the id.
+      setChats(({ [id]: _, ...others }) => others)
+      if (latest.current.selectedId !== id) return
+      if (rest.length) {
+        selectSession(sortSessions(rest)[0].id)
+      } else {
+        const created = await createSession()
+        setSessions([created])
+        updateChat(created.id, { messages: [] })
+        setSelectedId(created.id)
+      }
+    } catch (err) {
+      updateChat(latest.current.selectedId, { error: err.message })
+    }
+  }
+
   async function handleSend() {
     const id = selectedId
     const message = chat.text.trim()
@@ -106,9 +151,13 @@ export default function ChatWindow() {
     <div className="layout">
       <Sidebar
         sessions={sessions}
+        chats={chats}
         selectedId={selectedId}
         onSelect={selectSession}
         onNewChat={handleNewChat}
+        onRename={handleRename}
+        onPin={({ id, pinned }) => changeSession(id, { pinned: !pinned })}
+        onDelete={handleDelete}
       />
       <main>
         <h1>Mitra</h1>
