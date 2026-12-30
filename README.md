@@ -4,12 +4,13 @@ Chat app: FastAPI, Groq, SQLite and React.
 
 ## Setup
 
-Needs Python and Node.js. Commands are for Windows PowerShell, run from the project root.
+Needs Python and Node.js. Commands are for Windows Command Prompt, run from the project root.
 
-```powershell
+```cmd
 python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
-Copy-Item .env.example .env
+.venv\Scripts\activate.bat
+python -m pip install -r requirements.txt
+copy .env.example .env
 npm --prefix frontend install
 ```
 
@@ -21,18 +22,20 @@ Run the copy only once: it overwrites an existing `.env`.
 
 Backend (http://localhost:8000):
 
-```powershell
-.venv\Scripts\python -m uvicorn backend.main:app --reload
+```cmd
+.venv\Scripts\activate.bat
+python -m uvicorn backend.main:app --reload
 ```
 
 Frontend (http://localhost:5173), in a second terminal:
 
-```powershell
+```cmd
 npm --prefix frontend run dev
 ```
 
 ## Test
 
-```powershell
-.venv\Scripts\python -m pytest
+```cmd
+.venv\Scripts\activate.bat
+python -m pytest
 ```

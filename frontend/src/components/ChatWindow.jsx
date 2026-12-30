@@ -29,7 +29,6 @@ export default function ChatWindow() {
   const [selectedId, setSelectedId] = useState(null)
   // Keyed by session id, so a late reply updates only its own chat.
   const [chats, setChats] = useState({})
-  const [showSettings, setShowSettings] = useState(false)
   const creating = useRef(false)
   // Current values for code that resumes after an await.
   const latest = useRef({})
@@ -161,16 +160,6 @@ export default function ChatWindow() {
       />
       <main>
         <h1>Mitra</h1>
-        <button
-          type="button"
-          aria-expanded={showSettings}
-          onClick={() => setShowSettings((open) => !open)}
-        >
-          Settings
-        </button>
-        {showSettings && session && (
-          <SettingsPanel key={session.id} session={session} onSaved={handleSaved} />
-        )}
         <MessageList messages={chat.messages ?? []} waiting={chat.waiting} />
         {chat.error && <p className="error" role="alert">{chat.error}</p>}
         <MessageInput
@@ -182,6 +171,11 @@ export default function ChatWindow() {
           ready={chat.messages !== undefined}
         />
       </main>
+      <aside aria-label="Settings">
+        {session && (
+          <SettingsPanel key={session.id} session={session} onSaved={handleSaved} />
+        )}
+      </aside>
     </div>
   )
 }

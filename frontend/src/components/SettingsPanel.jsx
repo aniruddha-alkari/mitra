@@ -5,7 +5,7 @@ import { updateSettings } from '../api/client'
 // Mounted with key={session.id}, so switching chats reloads the values.
 export default function SettingsPanel({ session, onSaved }) {
   const [systemPrompt, setSystemPrompt] = useState(session.system_prompt)
-  const [temperature, setTemperature] = useState(session.temperature)
+  const [temperature, setTemperature] = useState(String(session.temperature))
   const [maxTokens, setMaxTokens] = useState(String(session.max_tokens))
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
@@ -19,12 +19,14 @@ export default function SettingsPanel({ session, onSaved }) {
     try {
       const saved = await updateSettings(session.id, {
         system_prompt: systemPrompt,
-        temperature,
-        max_tokens: maxTokens === '' ? 1024 : Number(maxTokens),
+        // A blank field is left out, so the backend keeps the current value.
+        temperature: temperature === '' ? undefined : Number(temperature),
+        max_tokens: maxTokens === '' ? undefined : Number(maxTokens),
       })
       onSaved(saved)
+      setTemperature(String(saved.temperature))
       setMaxTokens(String(saved.max_tokens))
-      setStatus('Saved')
+      setStatus('Applied')
     } catch (err) {
       setError(err.message)
     } finally {
@@ -39,14 +41,14 @@ export default function SettingsPanel({ session, onSaved }) {
         <textarea rows="3" value={systemPrompt} onChange={(e) => setSystemPrompt(e.target.value)} />
       </label>
       <label>
-        Temperature: {temperature}
+        Temperature
         <input
-          type="range"
+          type="number"
           min="0"
           max="2"
-          step="0.1"
+          step="any"
           value={temperature}
-          onChange={(e) => setTemperature(Number(e.target.value))}
+          onChange={(e) => setTemperature(e.target.value)}
         />
       </label>
       <label>
@@ -59,7 +61,7 @@ export default function SettingsPanel({ session, onSaved }) {
           onChange={(e) => setMaxTokens(e.target.value)}
         />
       </label>
-      <button type="submit" disabled={saving}>Save</button>
+      <button type="submit" disabled={saving}>Apply</button>
       {status && <p role="status">{status}</p>}
       {error && <p className="error" role="alert">{error}</p>}
     </form>
