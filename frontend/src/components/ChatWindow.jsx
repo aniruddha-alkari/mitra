@@ -92,9 +92,9 @@ export default function ChatWindow() {
     }
   }
 
-  function handleRename({ id, title }) {
-    const next = window.prompt('Rename chat', title)?.trim()
-    if (next) changeSession(id, { title: next })
+  function handleRename({ id, title }, value) {
+    const next = value.trim()
+    if (next && next !== title) changeSession(id, { title: next })
   }
 
   async function handleDelete({ id, title }) {
@@ -159,8 +159,17 @@ export default function ChatWindow() {
         onDelete={handleDelete}
       />
       <main>
-        <h1>Mitra</h1>
-        <MessageList messages={chat.messages ?? []} waiting={chat.waiting} />
+        <h1>
+          <svg className="logo" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 6L12 4L20 12L12 20L4 18L12 12L4 6M12 4L12 20M12 12L20 12" />
+            {['4 6', '4 18', '12 4', '12 12', '12 20', '20 12'].map((point) => {
+              const [x, y] = point.split(' ')
+              return <circle key={point} cx={x} cy={y} r="2" />
+            })}
+          </svg>
+          Mitra
+        </h1>
+        <MessageList messages={chat.messages} waiting={chat.waiting} />
         {chat.error && <p className="error" role="alert">{chat.error}</p>}
         <MessageInput
           key={selectedId}
