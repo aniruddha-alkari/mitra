@@ -10,6 +10,8 @@ async function request(path, options) {
   return response.status === 204 ? null : response.json()
 }
 
+export const getModels = () => request('/models')
+
 export const listSessions = () => request('/sessions')
 
 export const createSession = () => request('/sessions', { method: 'POST' })

@@ -4,12 +4,14 @@ import {
   createSession,
   deleteSession,
   getMessages,
+  getModels,
   listSessions,
   sendMessage,
   updateSession,
 } from '../api/client'
 import MessageInput from './MessageInput'
 import MessageList from './MessageList'
+import ModelPicker from './ModelPicker'
 import SettingsPanel from './SettingsPanel'
 import Sidebar, { sortSessions } from './Sidebar'
 
@@ -27,6 +29,7 @@ const NEW_CHAT = { messages: undefined, text: '', waiting: false, error: '' }
 export default function ChatWindow() {
   const [sessions, setSessions] = useState([])
   const [selectedId, setSelectedId] = useState(null)
+  const [models, setModels] = useState([])
   // Keyed by session id, so a late reply updates only its own chat.
   const [chats, setChats] = useState({})
   const creating = useRef(false)
@@ -62,6 +65,7 @@ export default function ChatWindow() {
       // No session is selected yet, so this shows under the null id.
       (err) => updateChat(null, { error: err.message }),
     )
+    getModels().then(setModels, (err) => updateChat(latest.current.selectedId, { error: err.message }))
   }, [])
 
   async function handleNewChat() {
@@ -178,6 +182,18 @@ export default function ChatWindow() {
           onSend={handleSend}
           waiting={chat.waiting}
           ready={chat.messages !== undefined}
+          modelPicker={
+            session &&
+            ((onPlace) => (
+              <ModelPicker
+                models={models}
+                session={session}
+                onSaved={handleSaved}
+                onError={(error) => updateChat(session.id, { error })}
+                onPlace={onPlace}
+              />
+            ))
+          }
           settings={
             session && (
               <SettingsPanel key={session.id} session={session} onSaved={handleSaved} />

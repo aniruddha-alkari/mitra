@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 from groq import GroqError
 
 from backend import groq_service, main
+from backend.models import DEFAULT_MODEL, MODELS
 from database.connection import get_connection
 
 
@@ -18,12 +19,13 @@ def client(tmp_path, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def create(monkeypatch):
-    """Mocked Groq call. Keeps the real .env out of tests."""
+    """Mocked model calls. Keeps the real .env out of tests."""
     monkeypatch.setattr(groq_service, "load_dotenv", lambda: None)
     monkeypatch.setenv("GROQ_API_KEY", "test-key")
-    monkeypatch.setenv("GROQ_MODEL", "test-model")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     mock = MagicMock()
     monkeypatch.setattr(groq_service, "Groq", mock)
+    monkeypatch.setattr(groq_service, "OpenAI", mock)
     call = mock.return_value.chat.completions.create
     call.return_value.choices[0].message.content = "hello"
     return call
@@ -186,3 +188,26 @@ def test_cors_allows_changes(client, method):
     )
     assert response.status_code == 200
     assert method in response.headers["access-control-allow-methods"]
+
+
+def test_models(client):
+    assert client.get("/models").json() == list(MODELS)
+    assert new_session(client)["model"] == DEFAULT_MODEL
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_chosen_model_is_saved_and_used(client, create, model):
+    url = f"/sessions/{new_session(client)['id']}"
+    assert client.patch(f"{url}/settings", json={"model": model}).status_code == 200
+    # Other settings leave the model alone.
+    client.patch(f"{url}/settings", json={"temperature": 1})
+    assert client.get(url).json()["model"] == model
+    assert client.post(f"{url}/chat", json={"message": "hi"}).status_code == 200
+    assert create.call_args.kwargs["model"] == model
+
+
+@pytest.mark.parametrize("model", ["gpt-4o", "", None])
+def test_unlisted_model_is_rejected(client, model):
+    url = f"/sessions/{new_session(client)['id']}"
+    assert client.patch(f"{url}/settings", json={"model": model}).status_code == 422
+    assert client.get(url).json()["model"] == DEFAULT_MODEL

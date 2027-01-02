@@ -1,6 +1,6 @@
 # Mitra
 
-Chat app: FastAPI, Groq, SQLite and React.
+Chat app: FastAPI, Groq, Gemini, SQLite and React.
 
 ## Setup
 
@@ -14,7 +14,7 @@ copy .env.example .env
 npm --prefix frontend install
 ```
 
-Set `GROQ_API_KEY` and `GROQ_MODEL` in `.env`.
+Set `GROQ_API_KEY` and `GEMINI_API_KEY` in `.env` (free keys). Each is needed only for its own models.
 
 Run the copy only once: it overwrites an existing `.env`.
 

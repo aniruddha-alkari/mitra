@@ -1,11 +1,12 @@
 from contextlib import closing
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, StringConstraints
 
 from backend.groq_service import get_reply
+from backend.models import MODELS
 from database import repository
 from database.connection import get_connection
 
@@ -23,6 +24,7 @@ class Settings(BaseModel):
     system_prompt: str = None
     temperature: float = Field(None, ge=0, le=2)
     max_tokens: int = Field(None, ge=1, le=4096)
+    model: Literal[tuple(MODELS)] = None
 
 
 NonEmpty = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -48,6 +50,11 @@ def find_session(conn, session_id):
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/models")
+def list_models():
+    return list(MODELS)
 
 
 @app.get("/sessions")
@@ -105,6 +112,7 @@ def update_settings(session_id: int, settings: Settings):
             session["system_prompt"],
             session["temperature"],
             session["max_tokens"],
+            session["model"],
         )
 
 
@@ -115,7 +123,7 @@ def chat(session_id: int, body: ChatMessage):
     try:
         return {"reply": get_reply(session_id, body.message)}
     except ValueError as error:
-        # Deleted while waiting for Groq.
+        # Deleted while waiting for the model.
         raise HTTPException(404, "Session not found") from error
     except RuntimeError as error:
         raise HTTPException(502, str(error)) from error

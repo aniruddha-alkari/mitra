@@ -19,13 +19,13 @@ def get_session(conn, session_id):
 
 
 def update_session_settings(
-    conn, session_id, title, system_prompt, temperature, max_tokens
+    conn, session_id, title, system_prompt, temperature, max_tokens, model
 ):
     with conn:
         conn.execute(
             "UPDATE sessions SET title = ?, system_prompt = ?, "
-            "temperature = ?, max_tokens = ? WHERE id = ?",
-            (title, system_prompt, temperature, max_tokens, session_id),
+            "temperature = ?, max_tokens = ?, model = ? WHERE id = ?",
+            (title, system_prompt, temperature, max_tokens, model, session_id),
         )
     return get_session(conn, session_id)
 

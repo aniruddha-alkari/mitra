@@ -17,4 +17,10 @@ def get_connection(path=DB_PATH):
             conn.execute(
                 "ALTER TABLE sessions ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0"
             )
+    if "model" not in columns:
+        with conn:
+            conn.execute(
+                "ALTER TABLE sessions ADD COLUMN model TEXT NOT NULL "
+                "DEFAULT 'openai/gpt-oss-20b'"
+            )
     return conn

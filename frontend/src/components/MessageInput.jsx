@@ -1,4 +1,4 @@
-export default function MessageInput({ text, onChange, onSend, waiting, ready, settings }) {
+export default function MessageInput({ text, onChange, onSend, waiting, ready, settings, modelPicker }) {
   function handleSubmit(event) {
     event.preventDefault()
     onSend()
@@ -10,10 +10,10 @@ export default function MessageInput({ text, onChange, onSend, waiting, ready, s
     onSend()
   }
 
-  // Fixed position: the popover sits in the top layer, so place it above the gear.
-  function placeSettings(event) {
+  // Fixed position: a popover sits in the top layer, so place it above its button.
+  function placePopup(event, id) {
     const rect = event.currentTarget.getBoundingClientRect()
-    Object.assign(document.getElementById('settings-popup').style, {
+    Object.assign(document.getElementById(id).style, {
       bottom: `${window.innerHeight - rect.top + 8}px`,
       right: `${window.innerWidth - rect.right}px`,
     })
@@ -24,6 +24,7 @@ export default function MessageInput({ text, onChange, onSend, waiting, ready, s
       <form onSubmit={handleSubmit}>
         <textarea
           aria-label="Message"
+          placeholder="Ask Mitra anything..."
           rows="2"
           value={text}
           onChange={(event) => onChange(event.target.value)}
@@ -32,11 +33,12 @@ export default function MessageInput({ text, onChange, onSend, waiting, ready, s
           autoFocus
         />
         <div className="composer-buttons">
+          {modelPicker?.(placePopup)}
           <button
             type="button"
             aria-label="Settings"
             popoverTarget="settings-popup"
-            onClick={placeSettings}
+            onClick={(event) => placePopup(event, 'settings-popup')}
             disabled={!settings}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">

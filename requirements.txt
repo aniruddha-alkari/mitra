@@ -3,4 +3,5 @@ uvicorn
 pytest
 httpx2
 groq
+openai
 python-dotenv

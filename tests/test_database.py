@@ -2,6 +2,7 @@ import sqlite3
 
 import pytest
 
+from backend.models import DEFAULT_MODEL
 from database import repository
 from database.connection import SCHEMA_PATH, get_connection
 
@@ -47,14 +48,14 @@ def test_sessions_list_newest_first(conn):
 
 def test_missing_session_is_none(conn):
     assert repository.get_session(conn, 999) is None
-    assert repository.update_session_settings(conn, 999, "t", "p", 1.0, 10) is None
+    assert repository.update_session_settings(conn, 999, "t", "p", 1.0, 10, "m") is None
 
 
 def test_settings_update_persists(conn, db_path):
     target = repository.create_session(conn)
     other = repository.create_session(conn)
     updated = repository.update_session_settings(
-        conn, target["id"], "Trip", "Be brief.", 0.2, 256
+        conn, target["id"], "Trip", "Be brief.", 0.2, 256, "gemini-3.8-flash"
     )
 
     reopened = get_connection(db_path)
@@ -66,6 +67,7 @@ def test_settings_update_persists(conn, db_path):
     assert updated["system_prompt"] == "Be brief."
     assert updated["temperature"] == 0.2
     assert updated["max_tokens"] == 256
+    assert updated["model"] == "gemini-3.8-flash"
 
 
 def test_messages_oldest_first_per_session(conn):
@@ -84,10 +86,21 @@ def test_invalid_message_is_rejected(conn, session_offset, role):
         repository.add_message(conn, session["id"] + session_offset, role, "hi")
 
 
-def test_upgrade_keeps_chats(db_path):
-    schema = SCHEMA_PATH.read_text(encoding="utf-8")
-    old = schema.replace(",\n    pinned INTEGER NOT NULL DEFAULT 0", "")
-    assert old != schema
+@pytest.mark.parametrize(
+    "columns",
+    [
+        [",\n    model TEXT NOT NULL DEFAULT 'openai/gpt-oss-20b'"],
+        [
+            ",\n    model TEXT NOT NULL DEFAULT 'openai/gpt-oss-20b'",
+            ",\n    pinned INTEGER NOT NULL DEFAULT 0",
+        ],
+    ],
+)
+def test_upgrade_keeps_chats(db_path, columns):
+    old = SCHEMA_PATH.read_text(encoding="utf-8")
+    for column in columns:
+        assert column in old
+        old = old.replace(column, "")
     before = sqlite3.connect(db_path)
     before.executescript(old)
     before.executescript(
@@ -99,6 +112,7 @@ def test_upgrade_keeps_chats(db_path):
     upgraded = get_connection(db_path)
     session = repository.get_session(upgraded, 1)
     assert (session["title"], session["pinned"]) == ("Trip", 0)
+    assert session["model"] == DEFAULT_MODEL
     assert [m["content"] for m in repository.get_messages(upgraded, 1)] == ["hi"]
     upgraded.close()
 
