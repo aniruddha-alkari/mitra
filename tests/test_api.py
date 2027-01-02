@@ -119,7 +119,8 @@ def test_groq_failure(client, create):
     create.side_effect = GroqError("boom")
     url = f"/sessions/{new_session(client)['id']}"
     assert client.post(f"{url}/chat", json={"message": "hi"}).status_code == 502
-    assert client.get(f"{url}/messages").json() == []
+    history = client.get(f"{url}/messages").json()
+    assert [(m["role"], m["content"]) for m in history] == [("user", "hi")]
     assert client.get(url).json()["title"] == "New chat"
 
 
@@ -211,3 +212,49 @@ def test_unlisted_model_is_rejected(client, model):
     url = f"/sessions/{new_session(client)['id']}"
     assert client.patch(f"{url}/settings", json={"model": model}).status_code == 422
     assert client.get(url).json()["model"] == DEFAULT_MODEL
+
+
+def test_replace(client):
+    url = f"/sessions/{new_session(client)['id']}"
+    client.post(f"{url}/chat", json={"message": "hi"})
+    question = client.get(f"{url}/messages").json()[0]
+    body = {"message": "edited", "replace_id": question["id"]}
+    assert client.post(f"{url}/chat", json=body).json() == {"reply": "hello"}
+    history = client.get(f"{url}/messages").json()
+    assert [m["content"] for m in history] == ["edited", "hello"]
+
+
+@pytest.mark.parametrize("target", ["other chat", "reply", "missing"])
+def test_replace_rejects_wrong_message(client, create, target):
+    url = f"/sessions/{new_session(client)['id']}"
+    other = f"/sessions/{new_session(client)['id']}"
+    for chat_url in (url, other):
+        client.post(f"{chat_url}/chat", json={"message": "hi"})
+    before = client.get(f"{url}/messages").json()
+    replace_id = {
+        "other chat": client.get(f"{other}/messages").json()[0]["id"],
+        "reply": before[1]["id"],
+        "missing": 999,
+    }[target]
+    create.reset_mock()
+    body = {"message": "x", "replace_id": replace_id}
+    assert client.post(f"{url}/chat", json=body).status_code == 404
+    create.assert_not_called()
+    assert client.get(f"{url}/messages").json() == before
+
+
+def test_delete_during_replace(client, create):
+    url = f"/sessions/{new_session(client)['id']}"
+    client.post(f"{url}/chat", json={"message": "hi"})
+    question = client.get(f"{url}/messages").json()[0]
+
+    def delete(**kwargs):
+        client.delete(url)
+        # The new chat reuses the id and must not get the reply.
+        new_session(client)
+        return create.return_value
+
+    create.side_effect = delete
+    body = {"message": "hi", "replace_id": question["id"]}
+    assert client.post(f"{url}/chat", json=body).status_code == 404
+    assert client.get(f"{url}/messages").json() == []

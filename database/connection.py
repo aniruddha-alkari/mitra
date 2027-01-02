@@ -23,4 +23,8 @@ def get_connection(path=DB_PATH):
                 "ALTER TABLE sessions ADD COLUMN model TEXT NOT NULL "
                 "DEFAULT 'openai/gpt-oss-20b'"
             )
+    columns = [row["name"] for row in conn.execute("PRAGMA table_info(messages)")]
+    if "reply_to" not in columns:
+        with conn:
+            conn.execute("ALTER TABLE messages ADD COLUMN reply_to INTEGER")
     return conn

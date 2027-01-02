@@ -53,11 +53,12 @@ def delete_session(conn, session_id):
         conn.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
 
 
-def add_message(conn, session_id, role, content):
+def add_message(conn, session_id, role, content, reply_to=None):
     with conn:
         cursor = conn.execute(
-            "INSERT INTO messages (session_id, role, content) VALUES (?, ?, ?)",
-            (session_id, role, content),
+            "INSERT INTO messages (session_id, role, content, reply_to) "
+            "VALUES (?, ?, ?, ?)",
+            (session_id, role, content, reply_to),
         )
     row = conn.execute(
         "SELECT * FROM messages WHERE id = ?", (cursor.lastrowid,)
@@ -65,8 +66,32 @@ def add_message(conn, session_id, role, content):
     return dict(row)
 
 
+def update_exchange(conn, session_id, message_id, text, reply):
+    """Change one question and its reply in place. Other messages are untouched."""
+    messages = get_messages(conn, session_id)
+    index = next(i for i, m in enumerate(messages) if m["id"] == message_id)
+    after = messages[index + 1 : index + 2]
+    with conn:
+        conn.execute(
+            "UPDATE messages SET content = ? WHERE id = ?", (text, message_id)
+        )
+        if after and after[0]["role"] == "assistant":
+            conn.execute(
+                "UPDATE messages SET content = ? WHERE id = ?", (reply, after[0]["id"])
+            )
+        else:
+            conn.execute(
+                "INSERT INTO messages (session_id, role, content, reply_to) "
+                "VALUES (?, 'assistant', ?, ?)",
+                (session_id, reply, message_id),
+            )
+
+
 def get_messages(conn, session_id):
+    # A reply added later sorts directly below its question, not by its own id.
     rows = conn.execute(
-        "SELECT * FROM messages WHERE session_id = ? ORDER BY id", (session_id,)
+        "SELECT * FROM messages WHERE session_id = ? "
+        "ORDER BY COALESCE(reply_to, id), id",
+        (session_id,),
     )
     return [dict(row) for row in rows]

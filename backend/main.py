@@ -38,6 +38,7 @@ class SessionChanges(BaseModel):
 
 class ChatMessage(BaseModel):
     message: NonEmpty
+    replace_id: int = None
 
 
 def find_session(conn, session_id):
@@ -121,9 +122,9 @@ def chat(session_id: int, body: ChatMessage):
     with closing(get_connection()) as conn:
         find_session(conn, session_id)
     try:
-        return {"reply": get_reply(session_id, body.message)}
+        return {"reply": get_reply(session_id, body.message, body.replace_id)}
     except ValueError as error:
-        # Deleted while waiting for the model.
-        raise HTTPException(404, "Session not found") from error
+        # No such message to replace, or deleted while waiting for the model.
+        raise HTTPException(404, str(error)) from error
     except RuntimeError as error:
         raise HTTPException(502, str(error)) from error

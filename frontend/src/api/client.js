@@ -28,11 +28,11 @@ export const deleteSession = (sessionId) =>
 
 export const getMessages = (sessionId) => request(`/sessions/${sessionId}/messages`)
 
-export const sendMessage = (sessionId, message) =>
+export const sendMessage = (sessionId, message, replaceId) =>
   request(`/sessions/${sessionId}/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message }),
+    body: JSON.stringify({ message, replace_id: replaceId }),
   })
 
 export const updateSettings = (sessionId, settings) =>

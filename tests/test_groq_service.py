@@ -52,6 +52,10 @@ def new_chat(conn, model):
     return session_id
 
 
+def contents(conn, session_id):
+    return [m["content"] for m in repository.get_messages(conn, session_id)]
+
+
 def set_reply(groq, content):
     create = groq.return_value.chat.completions.create
     create.return_value.choices[0].message.content = content
@@ -87,12 +91,12 @@ def test_sends_history_and_settings_and_saves(groq, conn):
 
 
 @pytest.mark.parametrize("error, content", [(GroqError("boom"), "x"), (None, None)])
-def test_failed_call_saves_nothing(groq, conn, error, content):
+def test_failed_call_keeps_only_the_question(groq, conn, error, content):
     session_id = repository.create_session(conn)["id"]
     set_reply(groq, content).side_effect = error
     with pytest.raises(RuntimeError, match=DEFAULT_MODEL):
         groq_service.get_reply(session_id, "hi")
-    assert repository.get_messages(conn, session_id) == []
+    assert contents(conn, session_id) == ["hi"]
 
 
 @pytest.mark.parametrize(
@@ -155,7 +159,7 @@ def test_only_thinking_is_an_empty_reply(groq, conn, content):
     set_reply(groq, content)
     with pytest.raises(RuntimeError, match="Empty reply"):
         groq_service.get_reply(session_id, "hi")
-    assert repository.get_messages(conn, session_id) == []
+    assert contents(conn, session_id) == ["hi"]
 
 
 @pytest.mark.parametrize(
@@ -173,18 +177,18 @@ def test_limit_reached_does_not_switch(groq, gemini, conn, model, error_class):
     with pytest.raises(RuntimeError, match="Limit reached"):
         groq_service.get_reply(session_id, "hi")
     other.assert_not_called()
-    assert repository.get_messages(conn, session_id) == []
+    assert contents(conn, session_id) == ["hi"]
 
 
 @pytest.mark.parametrize(
     "content, error", [(None, None), ("x", openai.OpenAIError("boom"))]
 )
-def test_failed_gemini_call_saves_nothing(gemini, groq, conn, content, error):
+def test_failed_gemini_call_keeps_only_the_question(gemini, groq, conn, content, error):
     session_id = new_chat(conn, "gemini-3.8-flash")
     set_reply(gemini, content).side_effect = error
     with pytest.raises(RuntimeError, match="gemini-3.8-flash"):
         groq_service.get_reply(session_id, "hi")
-    assert repository.get_messages(conn, session_id) == []
+    assert contents(conn, session_id) == ["hi"]
 
 
 def test_unlisted_saved_model(groq, gemini, conn):
@@ -248,3 +252,76 @@ def test_renamed_title_is_kept(groq, conn, during_call):
         rename()
     groq_service.get_reply(session_id, "hi")
     assert repository.get_session(conn, session_id)["title"] == "Mine"
+
+
+def test_question_is_saved_before_the_call(groq, conn):
+    session_id = repository.create_session(conn)["id"]
+    create = set_reply(groq, "ok")
+    seen = []
+
+    def look(**kwargs):
+        seen.extend(contents(conn, session_id))
+        return create.return_value
+
+    create.side_effect = look
+    groq_service.get_reply(session_id, "hi")
+    assert seen == ["hi"]
+
+
+def two_exchanges(groq, conn):
+    session_id = repository.create_session(conn)["id"]
+    create = set_reply(groq, "ok")
+    groq_service.get_reply(session_id, "one")
+    groq_service.get_reply(session_id, "two")
+    return session_id, create, repository.get_messages(conn, session_id)
+
+
+def test_replace_changes_only_that_exchange(groq, conn):
+    session_id, create, saved = two_exchanges(groq, conn)
+    set_reply(groq, "new")
+    assert groq_service.get_reply(session_id, "edited", saved[0]["id"]) == "new"
+    assert create.call_args.kwargs["messages"] == [{"role": "user", "content": "edited"}]
+    assert repository.get_messages(conn, session_id) == [
+        {**saved[0], "content": "edited"},
+        {**saved[1], "content": "new"},
+        *saved[2:],
+    ]
+
+
+def test_late_reply_goes_directly_below_its_message(groq, conn):
+    session_id = repository.create_session(conn)["id"]
+    create = set_reply(groq, "ok")
+    create.side_effect = GroqError("boom")
+    with pytest.raises(RuntimeError):
+        groq_service.get_reply(session_id, "one")
+    create.side_effect = None
+    groq_service.get_reply(session_id, "two")
+    saved = repository.get_messages(conn, session_id)
+
+    set_reply(groq, "late")
+    groq_service.get_reply(session_id, "one", saved[0]["id"])
+
+    assert contents(conn, session_id) == ["one", "late", "two", "ok"]
+    after = repository.get_messages(conn, session_id)
+    assert [after[0], *after[2:]] == saved
+
+
+def test_failed_replace_keeps_the_chat(groq, conn):
+    session_id, create, saved = two_exchanges(groq, conn)
+    create.side_effect = GroqError("boom")
+    with pytest.raises(RuntimeError):
+        groq_service.get_reply(session_id, "edited", saved[0]["id"])
+    assert repository.get_messages(conn, session_id) == saved
+
+
+def test_title_is_set_when_a_failed_first_message_is_resent(groq, conn):
+    session_id = repository.create_session(conn)["id"]
+    create = set_reply(groq, "ok")
+    create.side_effect = GroqError("boom")
+    with pytest.raises(RuntimeError):
+        groq_service.get_reply(session_id, "hi")
+    create.side_effect = None
+    question = repository.get_messages(conn, session_id)[0]
+    groq_service.get_reply(session_id, "hi", question["id"])
+    assert contents(conn, session_id) == ["hi", "ok"]
+    assert repository.get_session(conn, session_id)["title"] == "hi"

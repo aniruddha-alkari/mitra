@@ -136,3 +136,39 @@ def test_delete_removes_only_that_chat(conn):
     assert repository.get_session(conn, target) is None
     assert repository.get_messages(conn, target) == []
     assert repository.get_messages(conn, other) == [kept]
+
+
+def test_update_exchange_changes_only_that_exchange(conn):
+    target = repository.create_session(conn)["id"]
+    other = repository.create_session(conn)["id"]
+    first = repository.add_message(conn, target, "user", "one")
+    kept = repository.add_message(conn, other, "user", "stay")
+    answer = repository.add_message(conn, target, "assistant", "two")
+    later = repository.add_message(conn, target, "user", "three")
+    repository.update_exchange(conn, target, first["id"], "new", "reply")
+    assert repository.get_messages(conn, target) == [
+        {**first, "content": "new"},
+        {**answer, "content": "reply"},
+        later,
+    ]
+    assert repository.get_messages(conn, other) == [kept]
+
+
+def test_upgrade_adds_reply_to_and_keeps_order(db_path):
+    column = ",\n    reply_to INTEGER"
+    old = SCHEMA_PATH.read_text(encoding="utf-8")
+    assert column in old
+    before = sqlite3.connect(db_path)
+    before.executescript(old.replace(column, ""))
+    before.executescript(
+        "INSERT INTO sessions (title) VALUES ('Trip');"
+        "INSERT INTO messages (session_id, role, content) VALUES (1, 'user', 'one');"
+        "INSERT INTO messages (session_id, role, content) VALUES (1, 'user', 'two');"
+    )
+    before.close()
+
+    upgraded = get_connection(db_path)
+    repository.update_exchange(upgraded, 1, 1, "one", "late")
+    messages = repository.get_messages(upgraded, 1)
+    assert [m["content"] for m in messages] == ["one", "late", "two"]
+    upgraded.close()

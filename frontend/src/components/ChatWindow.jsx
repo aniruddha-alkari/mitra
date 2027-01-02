@@ -24,7 +24,7 @@ async function loadSessions() {
 let loading
 
 // messages stays undefined until loaded.
-const NEW_CHAT = { messages: undefined, text: '', waiting: false, error: '' }
+const NEW_CHAT = { messages: undefined, text: '', waiting: false, error: '', editing: null }
 
 export default function ChatWindow() {
   const [sessions, setSessions] = useState([])
@@ -123,30 +123,41 @@ export default function ChatWindow() {
     }
   }
 
-  async function handleSend() {
+  // With replaceId, only that message and its reply change on success.
+  async function send(text, replaceId) {
     const id = selectedId
-    const message = chat.text.trim()
+    const message = text.trim()
     if (!message || chat.waiting || !chat.messages) return
-    updateChat(id, { waiting: true, error: '' })
+    let messages = chat.messages
+    const replacing = replaceId !== undefined
+    if (!replacing) messages = [...messages, { role: 'user', content: message }]
+    updateChat(id, { messages, waiting: true, error: '', ...(!replacing && { text: '' }) })
+
+    let error = ''
     try {
-      const { reply } = await sendMessage(id, message)
-      updateChat(id, {
-        messages: [
-          ...chat.messages,
-          { role: 'user', content: message },
-          { role: 'assistant', content: reply },
-        ],
-        text: '',
-        waiting: false,
-      })
+      const { reply } = await sendMessage(id, message, replaceId)
+      const from = replacing ? messages.findIndex((m) => m.id === replaceId) : messages.length - 1
+      const answered = messages[from + 1]?.role === 'assistant'
+      messages = messages.toSpliced(
+        from,
+        answered ? 2 : 1,
+        { ...messages[from], content: message },
+        { ...(answered && messages[from + 1]), role: 'assistant', content: reply },
+      )
     } catch (err) {
-      updateChat(id, { error: err.message, waiting: false })
-      return
+      error = err.message
     }
+    // Reload for the saved ids. The local list stays if this fails.
+    try {
+      messages = await getMessages(id)
+    } catch (err) {
+      error ||= err.message
+    }
+    updateChat(id, { messages, error, waiting: false, ...(replacing && !error && { editing: null }) })
     try {
       setSessions(await listSessions())
     } catch (err) {
-      updateChat(id, { error: err.message })
+      updateChat(id, { error: error || err.message })
     }
   }
 
@@ -173,13 +184,20 @@ export default function ChatWindow() {
           </svg>
           Mitra
         </h1>
-        <MessageList messages={chat.messages} waiting={chat.waiting} />
-        {chat.error && <p className="error" role="alert">{chat.error}</p>}
+        <MessageList
+          key={selectedId}
+          messages={chat.messages}
+          waiting={chat.waiting}
+          error={chat.error}
+          editing={chat.editing}
+          onEdit={(editing) => updateChat(selectedId, { editing })}
+          onSend={send}
+        />
         <MessageInput
           key={selectedId}
           text={chat.text}
           onChange={(text) => updateChat(selectedId, { text })}
-          onSend={handleSend}
+          onSend={() => send(chat.text)}
           waiting={chat.waiting}
           ready={chat.messages !== undefined}
           modelPicker={
