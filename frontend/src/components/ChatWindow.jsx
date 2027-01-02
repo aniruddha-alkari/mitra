@@ -178,13 +178,13 @@ export default function ChatWindow() {
           onSend={handleSend}
           waiting={chat.waiting}
           ready={chat.messages !== undefined}
+          settings={
+            session && (
+              <SettingsPanel key={session.id} session={session} onSaved={handleSaved} />
+            )
+          }
         />
       </main>
-      <aside aria-label="Settings">
-        {session && (
-          <SettingsPanel key={session.id} session={session} onSaved={handleSaved} />
-        )}
-      </aside>
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { updateSettings } from '../api/client'
 
@@ -10,6 +10,7 @@ export default function SettingsPanel({ session, onSaved }) {
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const form = useRef(null)
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -27,6 +28,8 @@ export default function SettingsPanel({ session, onSaved }) {
       setTemperature(String(saved.temperature))
       setMaxTokens(String(saved.max_tokens))
       setStatus('Applied')
+      // Null after a chat switch, so a late save cannot close the new chat's popup.
+      form.current?.closest('[popover]').hidePopover()
     } catch (err) {
       setError(err.message)
     } finally {
@@ -35,7 +38,7 @@ export default function SettingsPanel({ session, onSaved }) {
   }
 
   return (
-    <form className="settings" onSubmit={handleSubmit} onChange={() => setStatus('')}>
+    <form ref={form} className="settings" onSubmit={handleSubmit} onChange={() => setStatus('')}>
       <label>
         System prompt
         <textarea rows="3" value={systemPrompt} onChange={(e) => setSystemPrompt(e.target.value)} />

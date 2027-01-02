@@ -1,13 +1,16 @@
 :root {
   color-scheme: dark;
-  --bg: #0b0f1f;
-  --panel: #121833;
-  --card: #1c2447;
-  --accent: #7c5cff;
+  --bg: #020D13;
+  --panel: #041721;
+  --card: #061E2A;
+  --border: #0A2D3D;
+  --input-border: #0D475C;
+  --accent: #2B819A;
   --on-accent: #fff;
-  --highlight: #38bdf8;
-  --text: #e8eaf6;
-  --text-soft: #9aa3c7;
+  --text: #CDE3EA;
+  --text-soft: #6F95A4;
+  --shine: linear-gradient(135deg, #042636 0%, #073A50 40%, #0D536C 52%, #07364B 66%, #032230 100%);
+  --on-shine: #E3F3F8;
   --error: #ff8a80;
 }
 body { margin: 0; font-family: Inter, system-ui, sans-serif; background: var(--bg); color: var(--text); }
@@ -15,25 +18,25 @@ button, input, textarea { font: inherit; }
 button { padding: 0.5rem 1rem; border: 0; border-radius: 0.5rem; background: var(--accent); color: var(--on-accent); cursor: pointer; }
 button:disabled { opacity: 0.5; cursor: default; }
 input, textarea { padding: 0.5rem; border: 1px solid var(--card); border-radius: 0.5rem; background: var(--card); color: var(--text); }
-:focus-visible { outline: 2px solid var(--highlight); outline-offset: 1px; }
-::selection { background: var(--highlight); color: var(--bg); }
-hr { border: 0; border-top: 1px solid var(--card); }
-main { flex: 1; min-width: 0; display: flex; flex-direction: column; height: 100dvh; max-width: 40rem; margin: 0 auto; padding: 0 1rem; box-sizing: border-box; }
-.messages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; align-items: flex-start; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' stroke='%2338bdf8' fill='%2338bdf8' opacity='0.06'%3E%3Cpath fill='none' d='M0 0L70 30L120 0M70 30L40 85L0 120M40 85L120 120M0 0L40 85'/%3E%3Ccircle cx='70' cy='30' r='3'/%3E%3Ccircle cx='40' cy='85' r='3'/%3E%3Ccircle r='3'/%3E%3Ccircle cx='120' r='3'/%3E%3Ccircle cy='120' r='3'/%3E%3Ccircle cx='120' cy='120' r='3'/%3E%3C/svg%3E"); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+::selection { background: var(--accent); color: var(--bg); }
+hr { border: 0; border-top: 1px solid var(--border); }
+main { flex: 1; min-width: 0; display: flex; flex-direction: column; height: 100dvh; max-width: 56rem; margin: 0 auto; padding: 0 1rem; box-sizing: border-box; }
+.messages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; align-items: flex-start; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' stroke='%232B819A' fill='%232B819A' opacity='0.06'%3E%3Cpath fill='none' d='M0 0L70 30L120 0M70 30L40 85L0 120M40 85L120 120M0 0L40 85'/%3E%3Ccircle cx='70' cy='30' r='3'/%3E%3Ccircle cx='40' cy='85' r='3'/%3E%3Ccircle r='3'/%3E%3Ccircle cx='120' r='3'/%3E%3Ccircle cy='120' r='3'/%3E%3Ccircle cx='120' cy='120' r='3'/%3E%3C/svg%3E"); }
 .message { flex: none; margin: 0.5rem 0; overflow-wrap: anywhere; padding: 0.5rem 0.75rem; border-radius: 0.5rem; background: var(--card); max-width: calc(100% - 3rem); box-sizing: border-box; }
-.message.user { align-self: flex-end; white-space: pre-wrap; background: var(--accent); color: var(--on-accent); }
+.message.user { align-self: flex-end; white-space: pre-wrap; background: var(--shine); color: var(--on-shine); }
 .message > :first-child { margin-top: 0; }
 .message > :last-child { margin-bottom: 0; }
 /* Keeps single line breaks, so old plain-text replies look as before. */
 .assistant p { white-space: pre-wrap; }
-.assistant a { color: var(--highlight); }
+.assistant a { color: var(--accent); }
 .assistant img { max-width: 100%; }
 .code { margin: 0.5rem 0; padding: 0.5rem 0.75rem; border-radius: 0.5rem; background: var(--bg); }
 .code button { display: block; margin-left: auto; padding: 0.125rem 0.5rem; font-size: 0.75rem; }
 .code pre { margin: 0.25rem 0 0; overflow-x: auto; overflow-wrap: normal; }
 .greeting { align-self: center; margin: auto; color: var(--text-soft); }
 .thinking { display: flex; gap: 0.375rem; padding: 0.75rem; }
-.thinking span { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--highlight); }
+.thinking span { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--accent); }
 @media (prefers-reduced-motion: no-preference) {
   .thinking span { animation: light 1.2s infinite both; }
   .thinking span:nth-child(2) { animation-delay: 0.2s; }
@@ -41,7 +44,7 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; height: 100
 }
 @keyframes light { 0%, 60%, 100% { opacity: 0.2; } 30% { opacity: 1; } }
 h1 { display: flex; align-items: center; gap: 0.5rem; }
-.logo { width: 1em; height: 1em; overflow: visible; stroke: var(--accent); fill: var(--highlight); }
+.logo { width: 1em; height: 1em; overflow: visible; stroke: var(--accent); fill: var(--accent); }
 .logo path { fill: none; }
 .logo circle { stroke: none; }
 .error { color: var(--error); }
@@ -53,14 +56,23 @@ nav ul { list-style: none; padding: 0; }
 nav button { width: 100%; padding: 0.5rem; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 nav li button { background: none; color: var(--text); }
 nav li button:hover:not(:disabled) { background: var(--card); }
-nav li button[aria-current] { background: var(--card); color: var(--highlight); }
+nav li button[aria-current] { background: var(--card); color: var(--accent); }
 nav li { display: flex; align-items: center; }
 nav li > button, nav li > input { flex: 1; min-width: 0; }
 nav h2 { font-size: 0.75rem; color: var(--text-soft); }
 nav li > button.dots { flex: none; width: auto; }
-.menu { position: fixed; inset: auto; margin: 0; padding: 0.25rem; min-width: 8rem; border: 1px solid var(--text-soft); border-radius: 0.5rem; background: var(--card); color: var(--text); }
+.menu { position: fixed; inset: auto; margin: 0; padding: 0.25rem; min-width: 8rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--card); color: var(--text); }
 .menu button:hover:not(:disabled) { background: var(--panel); }
-aside { width: 16rem; height: 100dvh; overflow-y: auto; padding: 1rem; box-sizing: border-box; background: var(--panel); }
-.settings { flex-direction: column; }
+.composer { padding-bottom: 1rem; }
+.composer > form { flex-direction: column; padding: 0.5rem; border: 1px solid var(--input-border); border-radius: 0.75rem; background: var(--panel); }
+.composer > form:focus-within { border-color: var(--accent); }
+.composer > form > textarea { padding: 0.25rem; border: 0; background: none; outline: 0; resize: none; }
+.composer-buttons { display: flex; justify-content: flex-end; gap: 0.5rem; }
+.composer-buttons button { display: flex; padding: 0.5rem; }
+nav > button, .composer-buttons button[aria-label="Send"], .settings button { background: var(--shine); color: var(--on-shine); }
+.composer-buttons svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.settings-popup { position: fixed; inset: auto; margin: 0; width: 18rem; max-height: 70dvh; overflow-y: auto; padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.75rem; background: var(--panel); color: var(--text); }
+.settings-popup .close { display: block; margin-left: auto; padding: 0.125rem 0.5rem; background: none; }
+.settings { flex-direction: column; padding-bottom: 0; }
 .settings label { display: flex; flex-direction: column; gap: 0.25rem; color: var(--text-soft); }
 .settings input, .settings textarea { flex: none; }
